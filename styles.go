@@ -49,6 +49,43 @@ func ParseStyle(name string) (Style, error) {
 	}
 }
 
+func renderSymmetricStyled(hash []byte, config Config) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+	cellWidth := config.Width / config.GridSize
+	cellHeight := config.Height / config.GridSize
+
+	for i := 0; i < config.GridSize; i++ {
+		for j := 0; j < config.GridSize/2+1; j++ {
+			value := hash[(i*config.GridSize+j)%16]
+			if value%2 == 0 {
+				col := symmetricColor(config, hash, i, int(value))
+				drawRect(img, j*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
+				drawRect(img, (config.GridSize-1-j)*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
+			}
+		}
+	}
+
+	return img
+}
+
+func symmetricColor(config Config, hash []byte, row, value int) color.Color {
+	if config.Foreground != nil {
+		return config.Foreground
+	}
+	if config.Palette == PaletteHash {
+		return getReadableColor(hash[row%5*3:row%5*3+3], config.Grayscale)
+	}
+	colors := paletteColors(config.Palette, hash, config.Grayscale)
+	return colors[value%len(colors)]
+}
+
+func drawingColors(config Config, hash []byte) []color.Color {
+	if config.Foreground != nil {
+		return []color.Color{config.Foreground}
+	}
+	return paletteColors(config.Palette, hash, config.Grayscale)
+}
+
 func renderMosaic(hash []byte, config Config) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
 	grid := config.GridSize * 2
@@ -60,7 +97,7 @@ func renderMosaic(hash []byte, config Config) *image.RGBA {
 	}
 	cellWidth := config.Width / grid
 	cellHeight := config.Height / grid
-	palette := readablePalette(hash, config.Grayscale)
+	palette := drawingColors(config, hash)
 
 	for y := 0; y < grid; y++ {
 		for x := 0; x < grid/2+1; x++ {
@@ -78,11 +115,13 @@ func renderMosaic(hash []byte, config Config) *image.RGBA {
 
 func renderRings(hash []byte, config Config) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
-	background := color.Color(color.White)
-	if config.Grayscale {
-		background = color.Gray{Y: 255}
+	if !config.Transparent {
+		background := color.Color(color.White)
+		if config.Grayscale {
+			background = color.Gray{Y: 255}
+		}
+		draw.Draw(img, img.Bounds(), image.NewUniform(background), image.Point{}, draw.Src)
 	}
-	draw.Draw(img, img.Bounds(), image.NewUniform(background), image.Point{}, draw.Src)
 
 	centerX := float64(config.Width) / 2
 	centerY := float64(config.Height) / 2
@@ -90,7 +129,7 @@ func renderRings(hash []byte, config Config) *image.RGBA {
 	if radius <= 0 {
 		return img
 	}
-	palette := readablePalette(hash, config.Grayscale)
+	palette := drawingColors(config, hash)
 	bands := config.GridSize * 2
 
 	for y := 0; y < config.Height; y++ {

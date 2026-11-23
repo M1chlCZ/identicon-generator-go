@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"io"
 	"os"
@@ -23,6 +24,18 @@ type Config struct {
 	Grayscale bool
 	// Style selects the drawing algorithm. The zero value is StyleSymmetric.
 	Style Style
+	// Padding is the margin around the drawing in pixels.
+	Padding int
+	// Transparent draws the background as transparent instead of the style
+	// default. It takes precedence over Background.
+	Transparent bool
+	// Palette selects the drawing colors. The zero value derives them from
+	// the seed.
+	Palette Palette
+	// Foreground overrides every drawing color when set.
+	Foreground color.Color
+	// Background fills the canvas when set.
+	Background color.Color
 }
 
 // DefaultConfig returns a Config with recommended default values
@@ -50,6 +63,14 @@ func (c Config) Validate() error {
 		return fmt.Errorf("height %d is smaller than grid size %d", c.Height, c.GridSize)
 	case c.Style > StyleRings:
 		return fmt.Errorf("unknown style %d", c.Style)
+	case c.Padding < 0:
+		return fmt.Errorf("padding must not be negative, got %d", c.Padding)
+	case c.Width <= 2*c.Padding:
+		return fmt.Errorf("padding %d leaves no drawing area in width %d", c.Padding, c.Width)
+	case c.Height <= 2*c.Padding:
+		return fmt.Errorf("padding %d leaves no drawing area in height %d", c.Padding, c.Height)
+	case c.Palette > PaletteMono:
+		return fmt.Errorf("unknown palette %d", c.Palette)
 	}
 	return nil
 }
@@ -83,14 +104,38 @@ func Render(seed string, config Config) (image.Image, error) {
 		return nil, err
 	}
 	hash := sha256.Sum256([]byte(seed))
+	return renderWithConfig(hash[:], config), nil
+}
+
+func renderWithConfig(hash []byte, config Config) *image.RGBA {
+	inner := config
+	inner.Width -= 2 * config.Padding
+	inner.Height -= 2 * config.Padding
+	inner.Padding = 0
+
+	var art *image.RGBA
 	switch config.Style {
 	case StyleMosaic:
-		return renderMosaic(hash[:], config), nil
+		art = renderMosaic(hash, inner)
 	case StyleRings:
-		return renderRings(hash[:], config), nil
+		art = renderRings(hash, inner)
 	default:
-		return renderSymmetric(hash[:], config, getReadableColor), nil
+		art = renderSymmetricStyled(hash, inner)
 	}
+	return compose(art, config)
+}
+
+func compose(art *image.RGBA, config Config) *image.RGBA {
+	if config.Padding == 0 && !config.Transparent && config.Background == nil {
+		return art
+	}
+	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+	if !config.Transparent && config.Background != nil {
+		draw.Draw(img, img.Bounds(), image.NewUniform(config.Background), image.Point{}, draw.Src)
+	}
+	offset := image.Pt(config.Padding, config.Padding)
+	draw.Draw(img, art.Bounds().Add(offset), art, image.Point{}, draw.Over)
+	return img
 }
 
 // WritePNG encodes img as a PNG to w.

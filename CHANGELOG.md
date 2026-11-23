@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.0
+
+- Add `RenderSVG` for vector output with the same grid, palette and padding
+  rules as `Render`.
+- Add `Palette` presets (`PaletteOcean`, `PaletteForest`, `PaletteSunset`,
+  `PaletteMono`) and `ParsePalette`, plus `Config.Foreground` and
+  `Config.Background` color overrides.
+- Add `Config.Padding` and `Config.Transparent` for margins and transparent
+  backgrounds.
+- Add `GenerateBatch` with a bounded worker pool, `Format`, `BatchItem` and
+  `WriteManifest`.
+- Add `-seeds`, `-format`, `-palette`, `-fg`, `-bg`, `-padding`,
+  `-transparent`, `-workers` and `-manifest` to the CLI.
+
 ## v0.3.0
 
 - Add `Style` to `Config`, with `StyleSymmetric`, `StyleMosaic` and

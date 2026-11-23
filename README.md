@@ -11,7 +11,7 @@ Everything here runs on the Go standard library, with no other dependencies.
 ## Install
 
 ```sh
-go get github.com/M1chlCZ/identicon-generator-go@v0.3.0
+go get github.com/M1chlCZ/identicon-generator-go@v0.4.0
 ```
 
 ## Library
@@ -52,6 +52,49 @@ if err := identicon.WritePNG(&buffer, img); err != nil {
 }
 ```
 
+### Vector output
+
+`RenderSVG` draws the same grid as an SVG document, so the avatar stays sharp at any size:
+
+```go
+document, err := identicon.RenderSVG("alice@example.com", config)
+if err != nil {
+	log.Fatal(err)
+}
+if err := os.WriteFile("alice.svg", document, 0o644); err != nil {
+	log.Fatal(err)
+}
+```
+
+### Colors and padding
+
+A palette replaces the seed-derived colors. `Padding` adds a margin, `Transparent` drops the background, and `Foreground` or `Background` override single colors:
+
+```go
+config.Palette = identicon.PaletteOcean
+config.Padding = 16
+config.Transparent = true
+config.Foreground = color.RGBA{R: 20, G: 20, B: 20, A: 255}
+```
+
+`identicon.ParsePalette("ocean")` turns a flag or configuration value into a `Palette`.
+
+### Batch
+
+`GenerateBatch` renders one file per seed and uses a bounded worker pool:
+
+```go
+items, err := identicon.GenerateBatch(ctx, seeds, config, identicon.FormatSVG, "avatars", "avatar", 4)
+if err != nil {
+	log.Fatal(err)
+}
+if err := identicon.WriteManifest(os.Stdout, items); err != nil {
+	log.Fatal(err)
+}
+```
+
+Each `BatchItem` carries the seed, the file path and the SHA-256 of the written file. `WriteManifest` encodes the items as JSON.
+
 ### Legacy API
 
 `GenerateIdenticon` and `GenerateIdenticonWithConfig` are still there. They keep the original integer seeds, MD5 hash and pixel output:
@@ -72,8 +115,13 @@ These two panic on an invalid configuration. New code should use `Render`.
 | `GridSize` | `5` | Grid dimension, at least 1 |
 | `Grayscale` | `false` | Draw grey cells only |
 | `Style` | `StyleSymmetric` | `symmetric`, `mosaic` or `rings` |
+| `Padding` | `0` | Margin around the drawing in pixels |
+| `Transparent` | `false` | Transparent background; overrides `Background` |
+| `Palette` | `PaletteHash` | `hash`, `ocean`, `forest`, `sunset` or `mono` |
+| `Foreground` | `nil` | Overrides every drawing color |
+| `Background` | `nil` | Fills the canvas |
 
-`Config.Validate` wants positive dimensions, a positive grid size and at least one pixel per grid cell.
+`Config.Validate` wants positive dimensions, a positive grid size, at least one pixel per grid cell, a padding that leaves a drawing area, and a known palette.
 
 ### Styles
 
@@ -94,23 +142,33 @@ The command writes one identicon or a whole batch:
 ```sh
 go run ./cmd/identicon -seed alice@example.com -out avatars
 go run ./cmd/identicon -count 20 -start 1 -out avatars -width 500 -grid 6 -style mosaic
+printf 'alice\nbob\n' | go run ./cmd/identicon -seeds - -format svg -palette ocean \
+  -padding 16 -out avatars -manifest avatars/manifest.json
 ```
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-seed` | empty | Render one identicon from a string seed |
-| `-count`, `-c` | `150` | Number of images in batch mode |
-| `-start` | `1` | First integer seed in batch mode |
+| `-seeds` | empty | Read one seed per line from a file, or `-` for stdin |
+| `-count`, `-c` | `150` | Number of images in numeric batch mode |
+| `-start` | `1` | First integer seed in numeric batch mode |
 | `-out` | `.` | Output directory |
 | `-prefix` | `identicon` | File name prefix |
 | `-style` | `symmetric` | `symmetric`, `mosaic` or `rings` |
+| `-format` | `png` | `png` or `svg` |
+| `-palette` | `hash` | `hash`, `ocean`, `forest`, `sunset` or `mono` |
+| `-fg`, `-bg` | empty | Drawing or background color as `#RRGGBB` |
+| `-padding` | `0` | Margin around the drawing in pixels |
+| `-transparent` | `false` | Draw a transparent background |
+| `-workers` | CPU count | Concurrent renders in batch mode |
+| `-manifest` | empty | Write a JSON manifest of the batch |
 | `-width`, `-w` | `420` | Image width in pixels |
 | `-height` | `420` | Image height in pixels |
 | `-grid`, `-g` | `5` | Grid dimension |
 | `-gray` | `false` | Draw grey images |
 | `-version` | `false` | Print the version |
 
-Batches are named `identicon_001.png`, `identicon_002.png`, and so on. One seed writes `identicon.png` unless you pass `-prefix`.
+Batches are named `identicon_001.png`, `identicon_002.png`, and so on. One seed writes `identicon.png` unless you pass `-prefix`. The manifest lists the seed, file and SHA-256 of every written file.
 
 ## Development
 
@@ -120,7 +178,7 @@ go vet ./...
 go build ./...
 ```
 
-The roadmap covers batch input, SVG output, a terminal UI, an HTTP avatar service and release binaries.
+The roadmap covers a terminal UI, an HTTP avatar service and release binaries.
 
 ## Support
 
