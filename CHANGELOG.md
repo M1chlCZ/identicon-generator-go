@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.0
+
+- Add `identicon serve`, an HTTP service over the renderer.
+- Serve `GET /v1/identicon/{seed}.png` with `size`, `grid`, `style`, `gray`
+  and `background` query parameters, plus `GET /healthz` and `GET /version`.
+- Send an `ETag` and `Cache-Control: public, max-age=86400`; a matching
+  `If-None-Match` returns `304 Not Modified`.
+- Shut down gracefully on `SIGINT` and `SIGTERM`.
+
 ## v0.4.0
 
 - Add `RenderSVG` for vector output with the same grid, palette and padding

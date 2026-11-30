@@ -17,7 +17,7 @@ import (
 	identicon "github.com/M1chlCZ/identicon-generator-go"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -27,6 +27,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "serve" {
+		return runServe(args[1:])
+	}
 	config := identicon.DefaultConfig()
 	var seed, seedsFile, outDir, prefix, styleName string
 	var formatName, paletteName, manifestPath, foreground, background string
@@ -37,7 +40,9 @@ func run(args []string) error {
 	flags.SetOutput(os.Stderr)
 	flags.Usage = func() {
 		fmt.Fprintln(flags.Output(), "usage: identicon [flags]")
+		fmt.Fprintln(flags.Output(), "       identicon serve [flags]")
 		flags.PrintDefaults()
+		fmt.Fprintln(flags.Output(), "\nrun `identicon serve -h` for the HTTP service flags")
 	}
 	flags.StringVar(&seed, "seed", "", "render one identicon from this string seed")
 	flags.StringVar(&seedsFile, "seeds", "", "read one string seed per line from a file, or - for stdin")

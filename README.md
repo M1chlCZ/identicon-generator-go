@@ -170,6 +170,36 @@ printf 'alice\nbob\n' | go run ./cmd/identicon -seeds - -format svg -palette oce
 
 Batches are named `identicon_001.png`, `identicon_002.png`, and so on. One seed writes `identicon.png` unless you pass `-prefix`. The manifest lists the seed, file and SHA-256 of every written file.
 
+## HTTP service
+
+`identicon serve` exposes the renderer over HTTP:
+
+```sh
+go run ./cmd/identicon serve --addr 127.0.0.1:8080 --max-size 1024
+curl -o avatar.png "http://127.0.0.1:8080/v1/identicon/alice@example.com.png?size=256&style=mosaic"
+```
+
+| Route | Meaning |
+| --- | --- |
+| `GET /v1/identicon/{seed}.png` | Render one identicon |
+| `GET /healthz` | Liveness check, returns `ok` |
+| `GET /version` | Module version |
+
+Query parameters: `size` (16 to `--max-size`), `grid` (1 to 64), `style`
+(`symmetric`, `mosaic` or `rings`), `gray` (`true` or `false`) and
+`background` (six hex digits, with an optional `#`).
+
+The response carries an `ETag` computed from the PNG bytes and
+`Cache-Control: public, max-age=86400`. A matching `If-None-Match` returns
+`304 Not Modified`. The server shuts down gracefully on `SIGINT` and
+`SIGTERM`.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--addr` | `127.0.0.1:8080` | Listen address |
+| `--max-size` | `1024` | Largest accepted image size in pixels |
+| `--timeout` | `10s` | Read, write and shutdown timeout |
+
 ## Development
 
 ```sh
