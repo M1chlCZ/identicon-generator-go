@@ -1,5 +1,7 @@
 # identicon-generator-go
 
+## Screenshots
+
 | Symmetric | Mosaic | Rings |
 | :-: | :-: | :-: |
 | <img src="docs/previews/symmetric.png" width="180" alt="Symmetric identicon"> | <img src="docs/previews/mosaic.png" width="180" alt="Mosaic identicon"> | <img src="docs/previews/rings.png" width="180" alt="Rings identicon"> |
@@ -209,6 +211,8 @@ go run ./cmd/identicon preview -seed alice@example.com -style rings -shader glow
 go run ./cmd/identicon shaders
 go run ./cmd/identicon themes
 ```
+
+<img src="docs/previews/cli-preview.png" width="780" alt="identicon preview command in a terminal">
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
