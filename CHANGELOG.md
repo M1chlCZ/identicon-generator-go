@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.1
+
+- Require Go 1.26.11 and use the latest Go 1.26 patch in CI. The previous
+  Go 1.25 toolchain made `govulncheck` fail on standard-library advisories
+  that are fixed only in Go 1.26.
+- Add a theme preview contact sheet to the README.
+
 ## v0.6.0
 
 - Add `Shader` finish presets: `none`, `soft`, `gloss`, `glow` and `grain`,

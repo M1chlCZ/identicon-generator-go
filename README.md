@@ -15,7 +15,7 @@ Everything here runs on the Go standard library, with no other dependencies.
 ## Install
 
 ```sh
-go get github.com/M1chlCZ/identicon-generator-go@v0.6.0
+go get github.com/M1chlCZ/identicon-generator-go@v0.6.1
 ```
 
 ## Library
@@ -187,6 +187,8 @@ img, err := identicon.Render("alice@example.com", config)
 `glass`, `paper` and `neon`. Explicit config fields can override any theme
 field after `Apply`. For SVG output, clear `Config.Shader` after `Apply`
 (shaders are not supported in SVG until v0.7.0).
+
+<img src="docs/previews/themes.png" width="960" alt="flat, studio, glass, paper and neon theme presets">
 
 ## CLI
 
