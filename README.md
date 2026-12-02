@@ -4,19 +4,23 @@
 | :-: | :-: | :-: |
 | <img src="docs/previews/symmetric.png" width="180" alt="Symmetric identicon"> | <img src="docs/previews/mosaic.png" width="180" alt="Mosaic identicon"> | <img src="docs/previews/rings.png" width="180" alt="Rings identicon"> |
 
-This is a Go identicon generator. Give it a seed and it draws an avatar. Feed it the same seed twice and you get the same picture. The three images above all use `alice@example.com`; only the style changes.
+| Soft | Gloss | Glow | Grain |
+| :-: | :-: | :-: | :-: |
+| <img src="docs/previews/shader-soft.png" width="180" alt="Soft shader"> | <img src="docs/previews/shader-gloss.png" width="180" alt="Gloss shader"> | <img src="docs/previews/shader-glow.png" width="180" alt="Glow shader"> | <img src="docs/previews/shader-grain.png" width="180" alt="Grain shader"> |
+
+This is a Go identicon generator. Give it a seed and it draws an avatar. Feed it the same seed twice and you get the same picture. Every image above uses `alice@example.com`; the style and shader change the look.
 
 Everything here runs on the Go standard library, with no other dependencies.
 
 ## Install
 
 ```sh
-go get github.com/M1chlCZ/identicon-generator-go@v0.4.0
+go get github.com/M1chlCZ/identicon-generator-go@v0.6.0
 ```
 
 ## Library
 
-`Render` takes a string seed, checks the configuration and returns an error if something is wrong:
+`Render` takes a string seed, checks the configuration and returns an error if something is wrong. The shader and theme presets are optional; the zero values keep the flat output.
 
 ```go
 package main
@@ -120,8 +124,10 @@ These two panic on an invalid configuration. New code should use `Render`.
 | `Palette` | `PaletteHash` | `hash`, `ocean`, `forest`, `sunset` or `mono` |
 | `Foreground` | `nil` | Overrides every drawing color |
 | `Background` | `nil` | Fills the canvas |
+| `Shader` | `ShaderNone` | `none`, `soft`, `gloss`, `glow` or `grain` |
+| `ShaderStrength` | `0` | `0` uses `DefaultShaderStrength`; otherwise `0` to `1` |
 
-`Config.Validate` wants positive dimensions, a positive grid size, at least one pixel per grid cell, a padding that leaves a drawing area, and a known palette.
+`Config.Validate` wants positive dimensions, a positive grid size, at least one pixel per grid cell, a padding that leaves a drawing area, a known palette and shader, and a shader strength between `0` and `1`.
 
 ### Styles
 
@@ -135,6 +141,53 @@ img, err := identicon.Render("alice@example.com", config)
 
 When the style comes from a configuration file or a flag, `identicon.ParseStyle("mosaic")` turns the name into a `Style`.
 
+### Shaders
+
+A shader is a deterministic finish pass over the finished icon. It uses only
+the standard library, so the module keeps its zero dependencies:
+
+| Shader | Result |
+| --- | --- |
+| `none` | Flat output; the zero value and the v0.5.0 behavior |
+| `soft` | Gentle bevel, inner shadow and a small drop shadow |
+| `gloss` | Stronger bevel and a diagonal specular highlight |
+| `glow` | Soft colored halo around the drawing |
+| `grain` | Deterministic fine grain |
+
+```go
+config := identicon.DefaultConfig()
+config.Shader = identicon.ShaderGloss
+config.ShaderStrength = 0.7
+img, err := identicon.Render("alice@example.com", config)
+```
+
+`identicon.ParseShader("gloss")` converts a flag or configuration value.
+`ShaderStrength` is clamped to `0`–`1`; `0` selects
+`DefaultShaderStrength` (`0.6`). The shader derives its noise and glow from
+the seed, so the same seed always produces the same pixels. Use
+`ShaderNone` to keep the flat output byte-for-byte.
+
+SVG output does not apply shaders yet. `RenderSVG` returns an error when
+`Config.Shader` is not `ShaderNone`; vector filters arrive in v0.7.0.
+
+### Themes
+
+Themes bundle a palette, shader, padding and surface:
+
+```go
+theme, err := identicon.ParseTheme("studio")
+if err != nil {
+	return err
+}
+config := theme.Apply(identicon.DefaultConfig())
+img, err := identicon.Render("alice@example.com", config)
+```
+
+`identicon.Themes()` returns every preset. The built-ins are `flat`, `studio`,
+`glass`, `paper` and `neon`. Explicit config fields can override any theme
+field after `Apply`. For SVG output, clear `Config.Shader` after `Apply`
+(shaders are not supported in SVG until v0.7.0).
+
 ## CLI
 
 The command writes one identicon or a whole batch:
@@ -142,8 +195,17 @@ The command writes one identicon or a whole batch:
 ```sh
 go run ./cmd/identicon -seed alice@example.com -out avatars
 go run ./cmd/identicon -count 20 -start 1 -out avatars -width 500 -grid 6 -style mosaic
+go run ./cmd/identicon -seed alice@example.com -theme studio -out avatars
 printf 'alice\nbob\n' | go run ./cmd/identicon -seeds - -format svg -palette ocean \
   -padding 16 -out avatars -manifest avatars/manifest.json
+```
+
+Preview an icon in the terminal before writing a file:
+
+```sh
+go run ./cmd/identicon preview -seed alice@example.com -style rings -shader glow -width 48
+go run ./cmd/identicon shaders
+go run ./cmd/identicon themes
 ```
 
 | Flag | Default | Meaning |
@@ -157,18 +219,33 @@ printf 'alice\nbob\n' | go run ./cmd/identicon -seeds - -format svg -palette oce
 | `-style` | `symmetric` | `symmetric`, `mosaic` or `rings` |
 | `-format` | `png` | `png` or `svg` |
 | `-palette` | `hash` | `hash`, `ocean`, `forest`, `sunset` or `mono` |
-| `-fg`, `-bg` | empty | Drawing or background color as `#RRGGBB` |
+| `-theme` | empty | `flat`, `studio`, `glass`, `paper` or `neon` |
+| `-shader` | `none` | `none`, `soft`, `gloss`, `glow` or `grain` |
+| `-shader-strength` | `0` | Shader intensity from `0` to `1`; `0` uses the default |
+| `-fg`, `-bg` | empty | Drawing or background color as `#RGB`, `#RRGGBB` or `#RRGGBBAA` |
 | `-padding` | `0` | Margin around the drawing in pixels |
 | `-transparent` | `false` | Draw a transparent background |
 | `-workers` | CPU count | Concurrent renders in batch mode |
 | `-manifest` | empty | Write a JSON manifest of the batch |
+| `-json` | `false` | Print the resolved settings and files as JSON |
+| `-quiet` | `false` | Suppress per-file output |
 | `-width`, `-w` | `420` | Image width in pixels |
 | `-height` | `420` | Image height in pixels |
 | `-grid`, `-g` | `5` | Grid dimension |
 | `-gray` | `false` | Draw grey images |
 | `-version` | `false` | Print the version |
 
-Batches are named `identicon_001.png`, `identicon_002.png`, and so on. One seed writes `identicon.png` unless you pass `-prefix`. The manifest lists the seed, file and SHA-256 of every written file.
+Explicit flags override a theme. For example, `-theme studio -palette sunset`
+keeps the theme surface and shader but uses the sunset palette. Batches are
+named `identicon_001.png`, `identicon_002.png`, and so on. One seed writes
+`identicon.png` unless you pass `-prefix`. The manifest lists the seed, file
+and SHA-256 of every written file.
+
+`preview` accepts `-seed`, `-style`, `-shader`, `-shader-strength`, `-palette`,
+`-bg`, `-grid` and `-width`. It renders ANSI truecolor half blocks and never
+writes a file.
+
+`shaders` and `themes` list the presets; both accept `-json`.
 
 ## HTTP service
 
@@ -208,7 +285,9 @@ go vet ./...
 go build ./...
 ```
 
-The roadmap covers a terminal UI, an HTTP avatar service and release binaries.
+The HTTP service is available at `identicon serve`. The next planned releases
+add SVG shader filters and the same shader parameters to the HTTP service
+(v0.7.0), then advanced shaders and an interactive terminal UI (v0.8.0).
 
 ## Support
 

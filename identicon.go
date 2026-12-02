@@ -9,6 +9,7 @@ import (
 	"image/draw"
 	"image/png"
 	"io"
+	"math"
 	"os"
 )
 
@@ -36,6 +37,12 @@ type Config struct {
 	Foreground color.Color
 	// Background fills the canvas when set.
 	Background color.Color
+	// Shader applies a deterministic finish pass to the rendered image. The
+	// zero value is ShaderNone, which keeps the flat output unchanged.
+	Shader Shader
+	// ShaderStrength scales the selected shader from 0 to 1. Zero selects
+	// DefaultShaderStrength.
+	ShaderStrength float64
 }
 
 // DefaultConfig returns a Config with recommended default values
@@ -71,6 +78,10 @@ func (c Config) Validate() error {
 		return fmt.Errorf("padding %d leaves no drawing area in height %d", c.Padding, c.Height)
 	case c.Palette > PaletteMono:
 		return fmt.Errorf("unknown palette %d", c.Palette)
+	case c.Shader > ShaderGrain:
+		return fmt.Errorf("unknown shader %d", c.Shader)
+	case math.IsNaN(c.ShaderStrength) || c.ShaderStrength < 0 || c.ShaderStrength > 1:
+		return fmt.Errorf("shader strength must be between 0 and 1, got %g", c.ShaderStrength)
 	}
 	return nil
 }
@@ -113,7 +124,7 @@ func renderWithConfig(hash []byte, config Config) *image.RGBA {
 	inner.Height -= 2 * config.Padding
 	inner.Padding = 0
 
-	var art *image.RGBA
+	var art *canvas
 	switch config.Style {
 	case StyleMosaic:
 		art = renderMosaic(hash, inner)
@@ -122,20 +133,27 @@ func renderWithConfig(hash []byte, config Config) *image.RGBA {
 	default:
 		art = renderSymmetricStyled(hash, inner)
 	}
-	return compose(art, config)
+	composed := compose(art, config)
+	if config.Shader == ShaderNone {
+		return composed.img
+	}
+	return applyShader(composed, config, hash).img
 }
 
-func compose(art *image.RGBA, config Config) *image.RGBA {
+func compose(art *canvas, config Config) *canvas {
 	if config.Padding == 0 && !config.Transparent && config.Background == nil {
 		return art
 	}
 	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+	mask := make([]uint8, config.Width*config.Height)
+	offset := image.Pt(config.Padding, config.Padding)
 	if !config.Transparent && config.Background != nil {
 		draw.Draw(img, img.Bounds(), image.NewUniform(config.Background), image.Point{}, draw.Src)
 	}
-	offset := image.Pt(config.Padding, config.Padding)
-	draw.Draw(img, art.Bounds().Add(offset), art, image.Point{}, draw.Over)
-	return img
+	draw.Draw(img, art.img.Bounds().Add(offset), art.img, image.Point{}, draw.Over)
+	composed := &canvas{img: img, mask: mask}
+	composed.copyMaskFrom(art, offset)
+	return composed
 }
 
 // WritePNG encodes img as a PNG to w.

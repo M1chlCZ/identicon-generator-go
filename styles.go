@@ -2,9 +2,7 @@ package identicon
 
 import (
 	"fmt"
-	"image"
 	"image/color"
-	"image/draw"
 	"math"
 	"strings"
 )
@@ -49,8 +47,8 @@ func ParseStyle(name string) (Style, error) {
 	}
 }
 
-func renderSymmetricStyled(hash []byte, config Config) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+func renderSymmetricStyled(hash []byte, config Config) *canvas {
+	art := newCanvas(config.Width, config.Height)
 	cellWidth := config.Width / config.GridSize
 	cellHeight := config.Height / config.GridSize
 
@@ -59,13 +57,13 @@ func renderSymmetricStyled(hash []byte, config Config) *image.RGBA {
 			value := hash[(i*config.GridSize+j)%16]
 			if value%2 == 0 {
 				col := symmetricColor(config, hash, i, int(value))
-				drawRect(img, j*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
-				drawRect(img, (config.GridSize-1-j)*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
+				art.rect(j*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
+				art.rect((config.GridSize-1-j)*cellWidth, i*cellHeight, cellWidth, cellHeight, col)
 			}
 		}
 	}
 
-	return img
+	return art
 }
 
 func symmetricColor(config Config, hash []byte, row, value int) color.Color {
@@ -86,8 +84,8 @@ func drawingColors(config Config, hash []byte) []color.Color {
 	return paletteColors(config.Palette, hash, config.Grayscale)
 }
 
-func renderMosaic(hash []byte, config Config) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+func renderMosaic(hash []byte, config Config) *canvas {
+	art := newCanvas(config.Width, config.Height)
 	grid := config.GridSize * 2
 	if grid > config.Width {
 		grid = config.Width
@@ -106,28 +104,28 @@ func renderMosaic(hash []byte, config Config) *image.RGBA {
 				continue
 			}
 			col := palette[int(value)%len(palette)]
-			drawRect(img, x*cellWidth, y*cellHeight, cellWidth, cellHeight, col)
-			drawRect(img, (grid-1-x)*cellWidth, y*cellHeight, cellWidth, cellHeight, col)
+			art.rect(x*cellWidth, y*cellHeight, cellWidth, cellHeight, col)
+			art.rect((grid-1-x)*cellWidth, y*cellHeight, cellWidth, cellHeight, col)
 		}
 	}
-	return img
+	return art
 }
 
-func renderRings(hash []byte, config Config) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, config.Width, config.Height))
+func renderRings(hash []byte, config Config) *canvas {
+	art := newCanvas(config.Width, config.Height)
 	if !config.Transparent {
 		background := color.Color(color.White)
 		if config.Grayscale {
 			background = color.Gray{Y: 255}
 		}
-		draw.Draw(img, img.Bounds(), image.NewUniform(background), image.Point{}, draw.Src)
+		art.fillBackground(background)
 	}
 
 	centerX := float64(config.Width) / 2
 	centerY := float64(config.Height) / 2
 	radius := float64(min(config.Width, config.Height)) / 2
 	if radius <= 0 {
-		return img
+		return art
 	}
 	palette := drawingColors(config, hash)
 	bands := config.GridSize * 2
@@ -142,10 +140,10 @@ func renderRings(hash []byte, config Config) *image.RGBA {
 			if band%2 == 1 {
 				continue
 			}
-			img.Set(x, y, palette[(band/2)%len(palette)])
+			art.set(x, y, palette[(band/2)%len(palette)])
 		}
 	}
-	return img
+	return art
 }
 
 func readablePalette(hash []byte, grayscale bool) []color.Color {

@@ -14,6 +14,9 @@ func RenderSVG(seed string, config Config) ([]byte, error) {
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
+	if config.Shader != ShaderNone {
+		return nil, fmt.Errorf("shader %q is not supported for SVG output yet", config.Shader)
+	}
 	hash := sha256.Sum256([]byte(seed))
 	return renderSVG(hash[:], config), nil
 }

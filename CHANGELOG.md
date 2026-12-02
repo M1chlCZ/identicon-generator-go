@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.6.0
+
+- Add `Shader` finish presets: `none`, `soft`, `gloss`, `glow` and `grain`,
+  with `Config.Shader` and `Config.ShaderStrength`. `ShaderNone` keeps the
+  flat output byte-for-byte.
+- Add `Theme` presets (`flat`, `studio`, `glass`, `paper`, `neon`),
+  `Themes()` and `ParseTheme`.
+- Add `Preview` rendering in the CLI: `identicon preview -seed ...` prints
+  ANSI truecolor half blocks.
+- Add `identicon shaders` and `identicon themes` listing commands, plus
+  `-theme`, `-shader`, `-shader-strength`, `-json` and `-quiet`.
+- Accept `#RGB`, `#RRGGBB` and `#RRGGBBAA` colors. Use the module build
+  version for `-version` when available.
+- `RenderSVG` rejects shaders with a clear error until the SVG filter support
+  lands in v0.7.0.
+
 ## v0.5.0
 
 - Add `identicon serve`, an HTTP service over the renderer.
